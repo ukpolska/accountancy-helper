@@ -2761,8 +2761,9 @@ function params(){
 let hbAuto=false;
 function syncHealthBase(){
   const y=num('year'), m=num('month'), py=m===1?y-1:y, pm=m===1?12:m-1;
+  // art. 81 ust. 2c ustawy o świadczeniach: dochód pomniejszony o składki społeczne ZAPŁACONE w tamtym miesiącu
   const h=history.find(x=>x.year===py&&x.month===pm), note=$('hbNote');
-  if(h){ hbAuto=true; $('hbIncome').value=r2(Math.max(0,h.rev-h.cost-h.soc)); note.textContent=t('hbAuto',py+'-'+String(pm).padStart(2,'0')); }
+  if(h){ hbAuto=true; $('hbIncome').value=r2(Math.max(0,h.rev-h.cost-(h.paidSoc!==undefined?h.paidSoc:h.soc))); note.textContent=t('hbAuto',py+'-'+String(pm).padStart(2,'0')); }
   else { if(hbAuto){ $('hbIncome').value=0; hbAuto=false; } note.textContent=t('hbManual',py+'-'+String(pm).padStart(2,'0')); }
   if(typeof updPaidNote==='function') updPaidNote();
 }
