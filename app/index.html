@@ -181,6 +181,8 @@ td.n input{text-align:right}
     <button class="sec" id="addInc" data-i="addInc"></button><button class="sec" id="addExp" data-i="addExp"></button>
     <span style="flex:1"></span><button id="calc" data-i="calc"></button>
   </div>
+  <div class="two" style="margin-top:10px"><div><label data-i="lPaidNow"></label><input id="paidSocNow" type="number" step="0.01" min="0"></div><div><label data-i="lPaidNowH"></label><input id="paidHealthNow" type="number" step="0.01" min="0"></div></div>
+  <p class="note" id="paidNowNote"></p>
   <div style="margin-top:10px"><label data-i="noteLbl"></label><input id="monthNote"></div>
   <p class="note" data-i="verifyNote"></p>
 </section>
@@ -377,8 +379,11 @@ function compute(p, m){
     healthKey = p.taxForm==='skala' ? 'hSkala' : 'hLin'; healthArg = p.minHealth.toFixed(2);
   }
   const cumRev = p.ytdRev + m.rev, cumCost = p.ytdCost + m.cost;
-  const cumSoc = p.ytdZus + soc.total;
-  const cumHealth = p.ytdHealth + health;
+  // Odliczane są składki ZAPŁACONE w roku podatkowym (art. 26 ust. 1 pkt 2 i art. 30c ust. 2 pkt 2 ustawy o PIT): do zaliczki za miesiąc liczy się to, co zapłacono do końca tego miesiąca
+  const paidSoc = (p.paidSocNow!=null && p.paidSocNow!=='' && isFinite(p.paidSocNow)) ? r2(Math.max(0,+p.paidSocNow)) : soc.total;
+  const paidHealth = (p.paidHealthNow!=null && p.paidHealthNow!=='' && isFinite(p.paidHealthNow)) ? r2(Math.max(0,+p.paidHealthNow)) : health;
+  const cumSoc = p.ytdZus + paidSoc;
+  const cumHealth = p.ytdHealth + paidHealth;
   let taxBase, taxCum, bracket;
   if(p.taxForm==='skala'){
     taxBase = Math.max(0, cumRev - cumCost - cumSoc);
@@ -394,7 +399,7 @@ function compute(p, m){
   }
   taxCum = R(taxCum);
   const taxDue = taxCum - p.ytdTax;
-  return {soc, health, healthKey, healthArg, healthBase, cumRev, cumCost, cumSoc, cumHealth, taxBase:r2(taxBase), taxCum, taxDue,
+  return {soc, health, paidSoc, paidHealth, healthKey, healthArg, healthBase, cumRev, cumCost, cumSoc, cumHealth, taxBase:r2(taxBase), taxCum, taxDue,
           taxPayable: Math.max(0,taxDue), bracket, totalZus: r2(soc.total+health)};
 }
 // ==/CALC==
@@ -407,7 +412,7 @@ addPastBtn:'+ Dodaj miesiąc z liczb', pmTitle:'Dodaj miesiąc z samych kwot', p
 zusEmeryt:'Emeryt / inny system (składki społeczne wpisane ręcznie)', lManualSoc:'Składki społeczne miesięcznie (PLN) – wpisz 0, jeśli ich nie ma',
 emerytNote:'Brak obowiązkowych składek społecznych z działalności; składka zdrowotna nadal jest liczona. Zweryfikuj swoją sytuację w ZUS / u księgowej.',
 lPrevDays:'Liczba dni działalności w poprzednim roku (365 = cały rok)', malyDaysWarn:'Działalność trwała krócej niż 60 dni w poprzednim roku – warunek Mały ZUS Plus może nie być spełniony.',
-paidTip:'Faktycznie zapłacono (kwota)', hDate:'Data zapłaty', hNote:'Notatka', hInv:'Faktury ({0})', unpaid:'brak daty zapłaty', noteLbl:'Notatka do miesiąca (opcjonalnie)', dupWarn:'możliwy duplikat', invNone:'Brak zapisanych faktur.',
+paidTip:'Faktycznie zapłacono (kwota)', hDate:'Data zapłaty', hNote:'Notatka', hInv:'Faktury ({0})', unpaid:'brak daty zapłaty', lPaidNow:'Składki społeczne ZUS zapłacone w tym miesiącu (za poprzedni miesiąc)', lPaidNowH:'Składka zdrowotna zapłacona w tym miesiącu (za poprzedni miesiąc)', paidNowAuto:'Puste = automatycznie: składki za {0} wpisane w programie (społeczne {1}, zdrowotna {2}), przyjęto, że zapłacono je w tym miesiącu. Jeśli zapłacono inną kwotę, wpisz ją z wyciągu bankowego.', paidNowEst:'Puste = szacunek: kwoty z tego miesiąca (brak zapisanego poprzedniego miesiąca). Wpisz to, co faktycznie zapłacono w tym miesiącu za poprzedni miesiąc.', cPaidNote:'Do zaliczki odliczono składki ZAPŁACONE do końca tego miesiąca: społeczne {0}, zdrowotna {1} (art. 26 ust. 1 pkt 2 ustawy o PIT).', noteLbl:'Notatka do miesiąca (opcjonalnie)', dupWarn:'możliwy duplikat', invNone:'Brak zapisanych faktur.',
 zEmeryt:'Składki społeczne wpisane ręcznie (emeryt / inny system).', histPaidSum:'zapłacono: {0}',
 wTitle:'Ostrzeżenia', wScale:'Podstawa opodatkowania zbliża się do progu 120 000 zł – powyżej stosuje się stawkę 32%.', wScale32:'Przekroczono próg 120 000 zł – nadwyżka jest opodatkowana stawką 32%.',
 wRyc60:'Przychód narastający zbliża się do 60 000 zł – po przekroczeniu składka zdrowotna wzrośnie.', wRyc300:'Przychód narastający zbliża się do 300 000 zł – po przekroczeniu składka zdrowotna wzrośnie.', wRycCross:'W tym miesiącu przekroczono próg przychodu (60 000 / 300 000 zł) – składka zdrowotna jest wyższa.',
@@ -536,7 +541,7 @@ addPastBtn:'+ Add a month from figures', pmTitle:'Add a month from figures only'
 zusEmeryt:'Pensioner / other system (social contributions entered manually)', lManualSoc:'Social contributions per month (PLN) – enter 0 if none',
 emerytNote:'No compulsory social contributions from the business; the health contribution is still calculated. Check your situation with ZUS / your accountant.',
 lPrevDays:'Days of activity in the previous year (365 = full year)', malyDaysWarn:'The business operated for under 60 days last year – the Small ZUS Plus condition may not be met.',
-paidTip:'Actually paid (amount)', hDate:'Date paid', hNote:'Note', hInv:'Invoices ({0})', unpaid:'no payment date', noteLbl:'Note for the month (optional)', dupWarn:'possible duplicate', invNone:'No invoices saved.',
+paidTip:'Actually paid (amount)', hDate:'Date paid', hNote:'Note', hInv:'Invoices ({0})', unpaid:'no payment date', lPaidNow:'Social (ZUS) contributions paid this month (for last month)', lPaidNowH:'Health contribution paid this month (for last month)', paidNowAuto:'Empty = automatic: the contributions for {0} recorded in the program (social {1}, health {2}), assumed paid this month. If you paid a different amount, type it from the bank statement.', paidNowEst:'Empty = estimate: this month\'s amounts (last month is not recorded). Type what you actually paid this month for last month.', cPaidNote:'The advance deducts the contributions PAID by the end of this month: social {0}, health {1} (art. 26 sec. 1 pt 2 of the PIT Act).', noteLbl:'Note for the month (optional)', dupWarn:'possible duplicate', invNone:'No invoices saved.',
 zEmeryt:'Social contributions entered manually (pensioner / other system).', histPaidSum:'paid: {0}',
 wTitle:'Warnings', wScale:'Tax base is approaching the PLN 120,000 threshold – above it the 32% rate applies.', wScale32:'The PLN 120,000 threshold has been exceeded – the excess is taxed at 32%.',
 wRyc60:'Cumulative revenue is approaching PLN 60,000 – the health contribution rises once it is exceeded.', wRyc300:'Cumulative revenue is approaching PLN 300,000 – the health contribution rises once it is exceeded.', wRycCross:'A revenue threshold (60,000 / 300,000) was crossed this month – the health contribution is higher.',
@@ -830,6 +835,11 @@ hDate:"Дата сплати",
 hNote:"Примітка",
 hInv:"Рахунки ({0})",
 unpaid:"немає дати сплати",
+lPaidNow:"Соціальні внески ZUS, сплачені цього місяця (за попередній місяць)",
+lPaidNowH:"Медичний внесок, сплачений цього місяця (за попередній місяць)",
+paidNowAuto:"Порожньо = автоматично: внески за {0}, записані в програмі (соціальні {1}, медичний {2}), вважаються сплаченими цього місяця. Якщо сплачено іншу суму, введіть її з банківської виписки.",
+paidNowEst:"Порожньо = оцінка: суми цього місяця (попередній місяць не записано). Введіть, скільки фактично сплачено цього місяця за попередній місяць.",
+cPaidNote:"До авансу враховано внески, СПЛАЧЕНІ до кінця цього місяця: соціальні {0}, медичний {1} (ст. 26 ч. 1 п. 2 закону про PIT).",
 noteLbl:"Примітка до місяця (необов'язково)",
 dupWarn:"можливий дублікат",
 invNone:"Немає збережених рахунків.",
@@ -1320,6 +1330,11 @@ hDate:"Zahlungsdatum",
 hNote:"Notiz",
 hInv:"Rechnungen ({0})",
 unpaid:"kein Zahlungsdatum",
+lPaidNow:"In diesem Monat gezahlte Sozialbeiträge (ZUS) (für den Vormonat)",
+lPaidNowH:"In diesem Monat gezahlter Krankenversicherungsbeitrag (für den Vormonat)",
+paidNowAuto:"Leer = automatisch: die im Programm erfassten Beiträge für {0} (sozial {1}, Kranken {2}), als in diesem Monat gezahlt angenommen. Wurde ein anderer Betrag gezahlt, tragen Sie ihn vom Kontoauszug ein.",
+paidNowEst:"Leer = Schätzung: die Beträge dieses Monats (der Vormonat ist nicht erfasst). Tragen Sie ein, was Sie in diesem Monat tatsächlich für den Vormonat gezahlt haben.",
+cPaidNote:"Bei der Vorauszahlung werden die bis Monatsende GEZAHLTEN Beiträge abgezogen: sozial {0}, Kranken {1} (Art. 26 Abs. 1 Nr. 2 PIT-Gesetz).",
 noteLbl:"Notiz zum Monat (optional)",
 dupWarn:"mögliches Duplikat",
 invNone:"Keine Rechnungen gespeichert.",
@@ -1810,6 +1825,11 @@ hDate:"Datum platby",
 hNote:"Poznámka",
 hInv:"Faktury ({0})",
 unpaid:"bez data platby",
+lPaidNow:"Sociální pojištění (ZUS) zaplacené tento měsíc (za předchozí měsíc)",
+lPaidNowH:"Zdravotní pojištění zaplacené tento měsíc (za předchozí měsíc)",
+paidNowAuto:"Prázdné = automaticky: pojistné za {0} zapsané v programu (sociální {1}, zdravotní {2}), považované za zaplacené tento měsíc. Pokud jste zaplatili jinou částku, zadejte ji z bankovního výpisu.",
+paidNowEst:"Prázdné = odhad: částky tohoto měsíce (předchozí měsíc není zapsán). Zadejte, kolik jste skutečně zaplatili tento měsíc za předchozí měsíc.",
+cPaidNote:"K záloze se odečítá pojistné ZAPLACENÉ do konce tohoto měsíce: sociální {0}, zdravotní {1} (čl. 26 odst. 1 bod 2 zákona o PIT).",
 noteLbl:"Poznámka k měsíci (volitelné)",
 dupWarn:"možný duplikát",
 invNone:"Žádné uložené faktury.",
@@ -2300,6 +2320,11 @@ hDate:"Fecha de pago",
 hNote:"Nota",
 hInv:"Facturas ({0})",
 unpaid:"sin fecha de pago",
+lPaidNow:"Cotizaciones sociales (ZUS) pagadas este mes (del mes anterior)",
+lPaidNowH:"Cotización sanitaria pagada este mes (del mes anterior)",
+paidNowAuto:"Vacío = automático: las cotizaciones de {0} registradas en el programa (sociales {1}, sanitaria {2}), supuestas pagadas este mes. Si pagó otra cantidad, escríbala según el extracto bancario.",
+paidNowEst:"Vacío = estimación: los importes de este mes (el mes anterior no está registrado). Escriba lo que realmente pagó este mes por el mes anterior.",
+cPaidNote:"El anticipo deduce las cotizaciones PAGADAS hasta fin de este mes: sociales {0}, sanitaria {1} (art. 26 ap. 1 punto 2 de la ley del PIT).",
 noteLbl:"Nota del mes (opcional)",
 dupWarn:"posible duplicado",
 invNone:"No hay facturas guardadas.",
@@ -2683,7 +2708,7 @@ function applyLang(){
 
 // ---------- state ----------
 let nipDir={}, partyInfo={}, rulesState=null, lastRulesCheck='', myLinks=[], rows=[], history=[], corr={}, lastResult=null, tourDone=false, keyCardDone=false, tourOpen=false, tourI=0;
-const FIELDS=['kpirLayout','defVatT','ytdLimit','prevLimit','ytdAllow','prevAllow','propT','propE','propEst','vatPeriod','pVatLimit','hbIncome','name','nip','regon','address','activity','defInc','defExp','gusKey','ceidgToken','year','month','taxForm','rate','vat','zus','prevIncome','prevDays','prevRevenue','manualBase','manualSocial','ytdRev','ytdCost','ytdTax','ytdZus','ytdHealth','pBaseFull','pBasePref','pMinWage','pMinHealth','pAvgWage','pLinLimit','rulesUrl'];
+const FIELDS=['paidSocNow','paidHealthNow','kpirLayout','defVatT','ytdLimit','prevLimit','ytdAllow','prevAllow','propT','propE','propEst','vatPeriod','pVatLimit','hbIncome','name','nip','regon','address','activity','defInc','defExp','gusKey','ceidgToken','year','month','taxForm','rate','vat','zus','prevIncome','prevDays','prevRevenue','manualBase','manualSocial','ytdRev','ytdCost','ytdTax','ytdZus','ytdHealth','pBaseFull','pBasePref','pMinWage','pMinHealth','pAvgWage','pLinLimit','rulesUrl'];
 const ytdMap={rev:'ytdRev',cost:'ytdCost',tax:'ytdTax',soc:'ytdZus',health:'ytdHealth'};
 function stateObj(){
   const o={app:'jdg-kalkulator',version:2,saved:new Date().toISOString(),chorobowe:$('chorobowe').checked,lang:LANG,tourDone,keyCardDone,corr,partyInfo,nipDir,history,myLinks,rulesApplied:rulesState,lastRulesCheck};
@@ -2713,8 +2738,22 @@ function persistAll(){
   try{ localStorage.setItem('jdgState',JSON.stringify(stateObj())); }catch(e){}
   diskSave();
 }
+function paidNowPrev(){
+  const y=num('year'), m=num('month'), py=m===1?y-1:y, pm=m===1?12:m-1;
+  const h=history.find(x=>x.year===py&&x.month===pm);
+  return h?{soc:h.soc,health:h.health,ym:py+'-'+String(pm).padStart(2,'0')}:null;
+}
+function updPaidNote(){
+  const n=$('paidNowNote'); if(!n) return;
+  const a=paidNowPrev();
+  n.textContent=($('paidSocNow').value!==''&&$('paidHealthNow').value!=='')?'':(a?t('paidNowAuto',a.ym,fmt(a.soc),fmt(a.health)):t('paidNowEst'));
+}
+['paidSocNow','paidHealthNow'].forEach(i=>$(i).addEventListener('input',updPaidNote));
+['paidSocNow','paidHealthNow'].forEach(i=>$(i).addEventListener('change',persistAll));
 function params(){
-  return {taxForm:$('taxForm').value, rate:parseFloat($('rate').value)/100, zus:$('zus').value, chorobowe:$('chorobowe').checked&&$('zus').value!=='ulga'&&$('zus').value!=='emeryt',
+  const pv=paidNowPrev();
+  return {paidSocNow:$('paidSocNow').value!==''?num('paidSocNow'):(pv?pv.soc:null), paidHealthNow:$('paidHealthNow').value!==''?num('paidHealthNow'):(pv?pv.health:null),
+    taxForm:$('taxForm').value, rate:parseFloat($('rate').value)/100, zus:$('zus').value, chorobowe:$('chorobowe').checked&&$('zus').value!=='ulga'&&$('zus').value!=='emeryt',
     prevIncome:num('prevIncome'), prevDays:num('prevDays'), manualBase:num('manualBase'), manualSocial:num('manualSocial'),
     ytdRev:num('ytdRev'), ytdCost:num('ytdCost'), ytdTax:num('ytdTax'), ytdZus:num('ytdZus'), ytdHealth:num('ytdHealth'), healthBaseIncome:num('hbIncome'),
     baseFull:num('pBaseFull'), basePref:num('pBasePref'), minWage:num('pMinWage'), minHealth:num('pMinHealth'), avgWage:num('pAvgWage'), linLimit:num('pLinLimit')};
@@ -2725,6 +2764,7 @@ function syncHealthBase(){
   const h=history.find(x=>x.year===py&&x.month===pm), note=$('hbNote');
   if(h){ hbAuto=true; $('hbIncome').value=r2(Math.max(0,h.rev-h.cost-h.soc)); note.textContent=t('hbAuto',py+'-'+String(pm).padStart(2,'0')); }
   else { if(hbAuto){ $('hbIncome').value=0; hbAuto=false; } note.textContent=t('hbManual',py+'-'+String(pm).padStart(2,'0')); }
+  if(typeof updPaidNote==='function') updPaidNote();
 }
 ['month','year'].forEach(i=>$(i).addEventListener('change',()=>{ syncHealthBase(); persistAll(); }));
 $('hbIncome').addEventListener('input',()=>{ hbAuto=false; });
@@ -3295,6 +3335,7 @@ function showSheet(){
     <h2 style="margin-top:16px">${t('cumTitle')}</h2>
     ${kv(t('cRev'),fmt(res.cumRev))}${p.taxForm!=='ryczalt'?kv(t('cCost'),fmt(res.cumCost)):''}
     ${kv(t('cSoc'),fmt(res.cumSoc))}${kv(t('cHealth'),fmt(res.cumHealth))}
+    <div class="note">${esc(t('cPaidNote',fmt(res.paidSoc),fmt(res.paidHealth)))}</div>
     ${kv(t('cBase'),fmt(res.taxBase))}${kv(t('cTax',res.bracket),fmt(res.taxCum))}
   </div>
   <div class="card"><h2>${t('zusTitle')}</h2>
@@ -3372,7 +3413,7 @@ $('fInvFill').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) 
 // ---------- Dziennik działań ----------
 function logAct(k,a){ try{ if(window.jdgStore&&window.jdgStore.log) window.jdgStore.log(k,(a||[]).map(x=>typeof x==='number'?x:String(x==null?'':x).slice(0,200))); }catch(e){} }
 const LOG_SECRET=['gusKey','ceidgToken'];
-const LOG_FIELD={kpirLayout:'lKpirLayout',defVatT:'lDefVatT',ytdLimit:'lYtdLimit',prevLimit:'lPrevLimit',ytdAllow:'lYtdAllow',prevAllow:'lPrevAllow',propT:'lPropT',propE:'lPropE',propEst:'lPropEst',vatPeriod:'lVatPeriod',pVatLimit:'pVatLimit',name:'lName',nip:'lNip',regon:'lRegon',address:'lAddress',activity:'lActivity',year:'lYear',month:'lMonth',taxForm:'lTax',rate:'lRate',vat:'lVat',zus:'lZus',chorobowe:'lChor',prevIncome:'lPrevInc',prevDays:'lPrevDays',prevRevenue:'lPrevRev',manualBase:'lManual',manualSocial:'lManualSoc',ytdRev:'lYtdRev',ytdCost:'lYtdCost',ytdTax:'lYtdTax',ytdZus:'lYtdZus',ytdHealth:'lYtdHealth',hbIncome:'lHbIncome',defInc:'lDefInc',defExp:'lDefExp',pBaseFull:'pBaseFull',pBasePref:'pBasePref',pMinWage:'pMinWage',pMinHealth:'pMinHealth',pAvgWage:'pAvgWage',pLinLimit:'pLinLimit',rulesUrl:'rulesUrlLbl',gusKey:'lGusKey',ceidgToken:'lCeidgToken',monthNote:'noteLbl'};
+const LOG_FIELD={paidSocNow:'lPaidNow',paidHealthNow:'lPaidNowH',kpirLayout:'lKpirLayout',defVatT:'lDefVatT',ytdLimit:'lYtdLimit',prevLimit:'lPrevLimit',ytdAllow:'lYtdAllow',prevAllow:'lPrevAllow',propT:'lPropT',propE:'lPropE',propEst:'lPropEst',vatPeriod:'lVatPeriod',pVatLimit:'pVatLimit',name:'lName',nip:'lNip',regon:'lRegon',address:'lAddress',activity:'lActivity',year:'lYear',month:'lMonth',taxForm:'lTax',rate:'lRate',vat:'lVat',zus:'lZus',chorobowe:'lChor',prevIncome:'lPrevInc',prevDays:'lPrevDays',prevRevenue:'lPrevRev',manualBase:'lManual',manualSocial:'lManualSoc',ytdRev:'lYtdRev',ytdCost:'lYtdCost',ytdTax:'lYtdTax',ytdZus:'lYtdZus',ytdHealth:'lYtdHealth',hbIncome:'lHbIncome',defInc:'lDefInc',defExp:'lDefExp',pBaseFull:'pBaseFull',pBasePref:'pBasePref',pMinWage:'pMinWage',pMinHealth:'pMinHealth',pAvgWage:'pAvgWage',pLinLimit:'pLinLimit',rulesUrl:'rulesUrlLbl',gusKey:'lGusKey',ceidgToken:'lCeidgToken',monthNote:'noteLbl'};
 const LOG_ROWFIELD={type:'thType',date:'thDate',party:'thParty',number:'thNo',net:'thNet',vat:'thVat',gross:'thGross',nip:'thNip',desc:'thDesc',addr:'thAddr',vatT:'lgVatT',use:'lgUse'};
 const LOG_HISTFIELD={paidSoc:'hSoc',paidHealth:'hHealth',paidTax:'hTax',paidDate:'hDate',note:'hNote'};
 const logTypeName=v=>v==='inc'?t('typeInc'):v==='oth'?t('typeOth'):v==='exp'?t('typeExp'):v;
@@ -3477,16 +3518,16 @@ $('closeMonth').onclick=()=>{
   const {t:tt,res}=lastResult;
   const ls0=limitState(tt), pp0=propPct();
   const h={year:y,month:m,limSales:ls0.month,b2c:tt.b2c,numer:tt.numer,denomEx:tt.denomEx,sharedVat:tt.sharedVat,sharedDed:tt.sharedDed,appliedProp:pp0,rev:tt.rev,cost:tt.cost,soc:res.soc.total,health:res.health,tax:res.taxPayable,
-    paidSoc:res.soc.total,paidHealth:res.health,paidTax:res.taxPayable,paidDate:'',note:$('monthNote').value,outVat:tt.outVat,inVat:tt.inVat,vatStatus:$('vat').value,
+    paidSoc:res.paidSoc,paidHealth:res.paidHealth,paidTax:res.taxPayable,paidDate:'',note:$('monthNote').value,outVat:tt.outVat,inVat:tt.inVat,vatStatus:$('vat').value,
     rows:rows.filter(inMonth).map(x=>({...x}))};
   history.push(h);
   logAct('close',[y+'-'+String(m).padStart(2,'0'),tt.rev.toFixed(2),tt.cost.toFixed(2),h.rows.length]);
   Object.entries(ytdMap).forEach(([k,id])=>$(id).value=r2(num(id)+paidOf(h,k)));
   if(!ls0.legacy) $('ytdLimit').value=ls0.total;   // starsze dane (bez oznaczeń): licznik pozostaje pusty, limit liczy się z „Przychód YTD” jak dawniej
   $('ytdAllow').value=r2(num('ytdAllow')+tt.b2c);
-  rows=rows.filter(x=>!inMonth(x)); $('monthNote').value=''; lastResult=null; $('sheet').style.display='none'; $('outBtns').hidden=true;
+  rows=rows.filter(x=>!inMonth(x)); $('monthNote').value=''; $('paidSocNow').value=''; $('paidHealthNow').value=''; lastResult=null; $('sheet').style.display='none'; $('outBtns').hidden=true;
   if(m<12) $('month').value=m+1; else { $('year').value=y+1; $('month').value=1; Object.values(ytdMap).forEach(id=>$(id).value=0); { const am0=annMix(y); $('prevLimit').value=ls0.total; $('prevAllow').value=$('ytdAllow').value; $('ytdLimit').value=ls0.legacy?'':0; $('ytdAllow').value=0; if(am0.T+am0.E>0){ $('propT').value=am0.T; $('propE').value=am0.E; $('propEst').value=''; } } applyRulesForYear(y+1); updateRulesStatus(); }
-  persistAll(); renderHistory(); render(); window.scrollTo({top:0,behavior:'smooth'});
+  syncHealthBase(); updPaidNote(); persistAll(); renderHistory(); render(); window.scrollTo({top:0,behavior:'smooth'});
 };
 
 // ---------- rozliczenie roczne ----------
